@@ -565,6 +565,43 @@ groupings × chosen test) without executing, so coverage is verifiable up
 front. YAML is loaded if PyYAML is present, else the same config as JSON
 (stdlib), so the engine never hard-depends on the new package.
 
+## 26. Correlation matrix: participant-level, grouped, FDR within each matrix
+
+The single-pair correlation path is complemented by a correlation MATRIX:
+pick a set of X variables and a set of Y variables and run every pairwise
+correlation in one pass (`engine.analyses.correlation_matrix`). Design:
+
+- **Participant level, always.** Every variable is collapsed to one value
+  per participant (mean by default) before correlating, so a reshaped
+  within-subject measure (grip, score) contributes one summary per
+  participant rather than its long trial-level rows - otherwise it would
+  pseudoreplicate (#5). This is the same structural guard the comparison
+  paths use.
+- **Spearman by default** (reports rho, n, raw p), with Pearson (r) and an
+  auto (normality-gated per pair) option, matching the lab's manual
+  Spearman workflow.
+- **Overall and within each grouping level.** With a `by` factor (e.g.
+  cohort) it produces the overall matrix plus one matrix per level, exactly
+  the "overall" and "by-cohort" correlation sheets the lab kept by hand.
+- **FDR within each matrix.** The correction is applied across the family
+  of pairs *within each stratum* (overall is one family; each cohort level
+  its own), and the tidy result table reports both raw and FDR-adjusted p
+  per cell. Expanded multi-select indicators (`activites_1`, ...) are
+  ordinary numeric columns, so they are selectable like any other variable.
+
+To expose the specific summaries the lab uses, `participant_summaries`
+collapses a reshaped frame to one row per participant and adds, per
+measure, `{m}_mean` plus `{m}_{factor}_{level}` (e.g. `grip_side_right`,
+`score_trial_1`). It will also add `{m}_dominant` / `{m}_nondominant` when a dominance column
+identifies the dominant level of a **categorical** within factor (e.g.
+`dominant_arm` against `side`). A coded dominance (e.g. `dominant_arm` =
+1/2) is NOT guessed - the human states the mapping with
+`dominance_map={1: "right", 2: "left"}` (a small `1=right, 2=left` field in
+the UI); without it, only the per-side summaries are produced. Dominance is
+matched only to categorical factors, never a numeric index factor like
+`trial`, so a 1/2 dominance code can't spuriously align with trial 1/2.
+This keeps the meaning human-and-explicit (#11).
+
 ---
 
 ## References

@@ -225,7 +225,8 @@ def _extra_effect_specs(config):
 
 def _model_detail_results(session):
     return [r for r in session.results
-            if getattr(r, "family", "") in _MULTI_COEF_FAMILIES
+            if (getattr(r, "family", "") in _MULTI_COEF_FAMILIES
+                or str(getattr(r, "family", "")).startswith("Correlation matrix"))
             and r.table is not None and len(r.table)]
 
 

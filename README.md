@@ -67,8 +67,10 @@ legacy output exactly on real data.
 
 Analyses available: compare independent groups; compare two
 within-participant conditions; group x repeated factor (e.g. cohort x
-trial); correlation; ANCOVA (covariate-adjusted comparison); multiple
-regression.
+trial); correlation; correlation matrix (a set of X x a set of Y, run
+overall and within each level of a grouping factor, participant-level,
+Spearman/Pearson, FDR within each matrix); ANCOVA (covariate-adjusted
+comparison); multiple regression.
 
 ---
 

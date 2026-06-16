@@ -33,6 +33,7 @@ from engine.export import export_results
 from engine.analyses import (
     between_subjects, within_subjects, correlation,
     ancova, multiple_regression, mixed_design,
+    correlation_matrix, participant_summaries,
 )
 
 # In-memory session state. Single-user local tool, so this is fine and
@@ -348,6 +349,51 @@ class Handler(BaseHTTPRequestHandler):
             "source_column": tag["source_column"],
             "dropped": tag["drop_original"],
         })
+
+    def api_participant_summaries(self, p):
+        """Collapse a reshaped (long) frame to one row per participant with
+        per-measure summary columns (mean + per-factor-level, + dominant/
+        non-dominant if a dominance column is present), so reshaped measures
+        can be correlated without pseudoreplication. Replaces the dataset
+        and resets the session (structural transform, like reshape)."""
+        ds = STATE["dataset"]
+        before = set(ds.analysis_columns)
+        dom = p.get("dominance_col") or next(
+            (c for c in ds.data.columns if str(c).lower() in
+             ("dominant_arm", "dominant", "dominant_hand", "dominant_side")),
+            None)
+        new = participant_summaries(ds, dominance_col=dom,
+                                    dominance_map=p.get("dominance_map") or None)
+        STATE["dataset"] = new
+        STATE["session"] = Session()
+        added = [c for c in new.analysis_columns if c not in before]
+        _json(self, {
+            "analysis_columns": new.analysis_columns,
+            "n_participants": new.n_subjects,
+            "added": added,
+            "dominance_col": dom,
+        })
+
+    def api_correlation_matrix(self, p):
+        """Every pairwise X x Y correlation at the participant level, overall
+        and within each level of `by`, FDR-corrected within each matrix.
+        Returns one result block per stratum (its table is the matrix)."""
+        ds = STATE["dataset"]
+        sess = STATE["session"]
+        results = correlation_matrix(
+            ds, x_vars=p.get("x") or [], y_vars=p.get("y") or [],
+            method=p.get("method") or "spearman",
+            by=p.get("by") or None,
+            aggregate=p.get("aggregate") or "mean")
+        for r in results:
+            sess.add(r)
+        _json(self, {"results": [
+            {"name": r.name, "test_used": r.test_used, "reason": r.reason,
+             "p_value": r.p_value, "effect": r.effect,
+             "plain_summary": r.plain_summary,
+             "methods_sentence": r.methods_sentence, "notes": r.notes,
+             "table": _df_records(r.table, limit=500)}
+            for r in results]})
 
     def api_analyze(self, p):
         ds = STATE["dataset"]

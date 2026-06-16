@@ -281,6 +281,7 @@
       <option value="within">Compare two within-participant conditions (pre/post, R vs L, Trial1 vs Trial3)</option>
       <option value="mixed">Group &times; repeated factor (e.g. cohort &times; trial)</option>
       <option value="correlation">Relationship between two measures</option>
+      <option value="correlation_matrix">Correlation matrix (multiple X &times; multiple Y, overall + by group)</option>
       <option value="ancova">Group comparison adjusted for covariates (ANCOVA)</option>
       <option value="regression">Predict an outcome from several variables</option>
     </select>
@@ -938,6 +939,38 @@ $("kind").addEventListener("change",()=>{
   else if(k==="correlation") b.innerHTML=
     `<div class="row"><div><label>Variable X</label>${colSelect("a_x")}</div>
      <div><label>Variable Y</label>${colSelect("a_y")}</div></div>`;
+  else if(k==="correlation_matrix") b.innerHTML=
+    `<div class="hint">Every X &times; Y pair is correlated at the
+     participant level (one value per participant), overall and within each
+     level of the grouping factor; FDR-corrected within each matrix.${
+     window.RESHAPE?" Your data is reshaped (long) — a measure correlates its "+
+     "per-participant mean. For per-trial / per-side / dominant summaries, "+
+     "click <b>Make participant summaries</b> first.":""}</div>
+     <div class="row"><div><label>X variables</label>${colSelect("cm_x",true)}</div>
+      <div><label>Y variables</label>${colSelect("cm_y",true)}</div></div>
+     <div class="row">
+      <div style="flex:0 0 auto"><label>Method</label>
+        <select id="cm_method"><option value="spearman">Spearman (rho)</option>
+          <option value="pearson">Pearson (r)</option>
+          <option value="auto">Auto (normality-gated)</option></select></div>
+      <div style="flex:0 0 auto"><label>Within each level of (optional)</label>
+        ${colSelect("cm_by")}</div>
+      <div style="flex:0 0 auto"><label>Per-participant aggregate</label>
+        <select id="cm_agg"><option value="mean">mean</option>
+          <option value="median">median</option></select></div>
+     </div>
+     ${window.RESHAPE?`<div class="row" style="margin-top:6px">
+       <div style="flex:0 0 auto"><label>Dominance mapping (optional)</label>
+         <input id="cm_dommap" placeholder="e.g. 1=right, 2=left" style="width:200px"></div>
+       <div style="flex:0 0 auto;align-self:flex-end">
+         <button class="secondary" type="button" onclick="makeSummaries()" style="margin-top:0">Make participant summaries (per-trial / side / dominant)</button></div>
+      </div>
+      <div class="hint">Reshaped measures collapse to one value per
+        participant. The mapping ties your dominance column (e.g.
+        <code>dominant_arm</code> coded 1/2) to the factor levels so
+        <code>dominant</code>/<code>non-dominant</code> summaries are
+        produced; leave it blank and only per-side summaries are made
+        (a coded dominance is never guessed).</div>`:''}`;
   else if(k==="ancova") b.innerHTML=
     `<div class="row"><div><label>Measure</label>${colSelect("a_value")}</div>
      <div><label>Group</label>${colSelect("a_group")}</div></div>
@@ -954,10 +987,41 @@ $("kind").addEventListener("change",()=>{
   }
 });
 
+async function makeSummaries(){
+  // optional "1=right, 2=left" dominance mapping
+  const raw=($("cm_dommap")&&$("cm_dommap").value)||"";
+  const map={};
+  raw.split(/[,;]+/).forEach(p=>{const m=p.split("=");
+    if(m.length===2){const k=m[0].trim(),v=m[1].trim(); if(k&&v) map[k]=v;}});
+  $("s4msg").innerHTML='<span class="spin">Collapsing to per-participant summaries…</span>';
+  const j=await api("/participant/summaries",
+    Object.keys(map).length?{dominance_map:map}:{});
+  if(j.error){$("s4msg").innerHTML=`<div class="err">${escHtml(j.error)}</div>`;return;}
+  window.ACOLS=j.analysis_columns; window.RESHAPE=null;
+  fill($("grpcheck"),window.ACOLS);
+  $("kind").dispatchEvent(new Event("change"));   // rebuild picker with new cols
+  $("s4msg").innerHTML=
+    `<div class="ok">Collapsed to ${j.n_participants} participants. Added
+     summary columns: ${(j.added||[]).map(escHtml).join(", ")}. Now pick X/Y
+     above and run the matrix.</div>`;
+}
 $("runBtn").addEventListener("click",async()=>{
   const k=$("kind").value; let args={};
   const v=id=>$(id)?$(id).value:null;
   const mv=id=>$(id)?[...$(id).selectedOptions].map(o=>o.value):[];
+  if(k==="correlation_matrix"){
+    const x=mv("cm_x"), y=mv("cm_y");
+    if(!x.length||!y.length){$("s4msg").innerHTML=
+      `<div class="err">Pick at least one X and one Y variable.</div>`;return;}
+    $("s4msg").innerHTML='<span class="spin">Running correlation matrix…</span>';
+    const j=await api("/correlation_matrix",
+      {x,y,method:v("cm_method"),by:v("cm_by")||null,aggregate:v("cm_agg")||"mean"});
+    if(j.error){$("s4msg").innerHTML=`<div class="err">${escHtml(j.error)}</div>`;return;}
+    $("s4msg").innerHTML="";
+    for(const r of (j.results||[])) renderResultBlock(r);
+    unlock("s5");
+    return;
+  }
   if(k==="between")args={value:v("a_value"),group:v("a_group")};
   else if(k==="within")args={value:v("a_value"),condition:v("a_cond"),
     level_a:v("a_la"),level_b:v("a_lb")};
