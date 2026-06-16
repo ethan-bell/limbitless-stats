@@ -1,0 +1,989 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limbitless Statistical Analysis</title>
+<style>
+  :root{
+    --ink:#1a1c1e; --paper:#f4f2ec; --line:#c9c4b6; --rule:#2b2d30;
+    --accent:#7a1f2b; --accent2:#1f4d5a; --ok:#2f6b3c; --warn:#8a5a00;
+    --block:#9a2222; --mut:#6b6960; --field:#fffdf8;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--paper); color:var(--ink);
+    font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    font-size:16px; line-height:1.55;
+  }
+  .wrap{max-width:920px;margin:0 auto;padding:42px 26px 80px}
+  header{border-bottom:3px double var(--rule);padding-bottom:14px;margin-bottom:6px}
+  h1{font-size:25px;letter-spacing:.3px;margin:0;font-weight:600}
+  .sub{font-size:13px;color:var(--mut);letter-spacing:.14em;
+       text-transform:uppercase;margin-top:5px}
+  .step{border:1px solid var(--line);background:#fbfaf5;
+        margin-top:22px;padding:20px 22px}
+  .step.locked{opacity:.45;pointer-events:none}
+  .step h2{font-size:13px;letter-spacing:.18em;text-transform:uppercase;
+           margin:0 0 14px;color:var(--accent2);font-weight:700}
+  .step h2 .num{display:inline-block;width:22px;height:22px;border:1.5px solid
+    var(--accent2);border-radius:50%;text-align:center;line-height:20px;
+    margin-right:9px;font-size:12px}
+  label{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+        color:var(--mut);margin:14px 0 5px}
+  select,input[type=file],button{font-family:inherit;font-size:15px}
+  select{width:100%;padding:9px 10px;background:var(--field);
+         border:1px solid var(--line);color:var(--ink);border-radius:0}
+  select[multiple]{height:118px}
+  .row{display:flex;gap:18px;flex-wrap:wrap}
+  .row>div{flex:1;min-width:200px}
+  button{background:var(--rule);color:var(--paper);border:none;
+         padding:11px 22px;cursor:pointer;letter-spacing:.08em;
+         text-transform:uppercase;font-size:13px;margin-top:18px}
+  button:hover{background:var(--accent)}
+  button.secondary{background:none;color:var(--accent2);
+         border:1px solid var(--accent2);padding:10px 18px}
+  button:disabled{background:var(--line);cursor:not-allowed}
+  .hint{font-size:13px;color:var(--mut);font-style:italic;margin-top:7px}
+  .pill{display:inline-block;font-size:11px;letter-spacing:.06em;
+        padding:2px 8px;border:1px solid var(--line);margin:3px 5px 0 0;
+        background:#fff}
+  .quar{font-size:13px;margin-top:8px}
+  .quar b{color:var(--accent)}
+  table{border-collapse:collapse;width:100%;margin-top:12px;font-size:14px}
+  th,td{border:1px solid var(--line);padding:6px 9px;text-align:left}
+  th{background:#efece2;font-size:12px;letter-spacing:.04em;
+     text-transform:uppercase}
+  .finding{padding:8px 11px;margin-top:7px;border-left:4px solid var(--line);
+           font-size:14px;background:#fff}
+  .finding.BLOCKING{border-color:var(--block)}
+  .finding.WARNING{border-color:var(--warn)}
+  .finding.INFO{border-color:var(--mut)}
+  .sev{font-size:11px;font-weight:700;letter-spacing:.1em;margin-right:8px}
+  .BLOCKING .sev{color:var(--block)} .WARNING .sev{color:var(--warn)}
+  .INFO .sev{color:var(--mut)}
+  .result{border:1px solid var(--rule);background:#fff;padding:18px 20px;
+          margin-top:16px}
+  .result .ttl{font-weight:700;font-size:15px}
+  .result .test{color:var(--accent2);font-size:13px;letter-spacing:.06em;
+               text-transform:uppercase;margin-top:3px}
+  .result .why{font-size:13px;color:var(--mut);font-style:italic;margin:8px 0}
+  .result .say{font-size:16px;margin:10px 0;padding:10px 12px;
+              background:var(--paper);border-left:3px solid var(--accent)}
+  .result .meth{font-size:13px;color:var(--mut);margin-top:6px}
+  .err{color:var(--block);font-size:14px;margin-top:10px;
+       border-left:4px solid var(--block);padding:8px 11px;background:#fff}
+  .ok{color:var(--ok)}
+  footer{margin-top:46px;border-top:1px solid var(--line);padding-top:14px;
+         font-size:12px;color:var(--mut)}
+  .spin{display:inline-block;font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Limbitless Statistical Analysis</h1>
+    <div class="sub">Assumption-checked &middot; de-identified &middot; reproducible</div>
+  </header>
+
+  <!-- STEP 1: upload -->
+  <section class="step" id="s1">
+    <h2><span class="num">1</span>Load data</h2>
+    <input type="file" id="file" accept=".xlsx,.xls,.csv,.tsv">
+    <div class="hint">Your file never leaves this computer. Identifiers
+      are removed before anything is analysed.</div>
+    <div id="s1msg"></div>
+  </section>
+
+  <!-- STEP 2: setup -->
+  <section class="step locked" id="s2">
+    <h2><span class="num">2</span>Describe the study</h2>
+    <div class="hint">Pick from the columns found in your file. The
+      analyses offered next adapt to what you choose here. If your
+      file is already de-identified (no participant ID column), pick
+      that option instead of choosing a measurement column.</div>
+    <label>Participant identifier</label>
+    <select id="subject"></select>
+    <button id="setupBtn">Confirm &amp; de-identify</button>
+    <div id="s2msg"></div>
+  </section>
+
+  <!-- STEP 2b: score instruments -->
+  <section class="step locked" id="s2b">
+    <h2><span class="num">2b</span>Score survey instruments
+      <span style="font-size:11px;color:var(--mut);text-transform:none;
+      letter-spacing:0;font-weight:400">(optional)</span></h2>
+    <div class="hint">Declare once which columns are SUS, GUESS, SPGQ,
+      IEQ, UEQ, NASA-TLX, Edinburgh handedness, the Wheelchair Skills
+      Test, or a custom questionnaire you define. Subscale scores are
+      added as new columns you can then analyse. Save it as a template
+      and next year's export only needs the columns re-pointed — no
+      re-pasting into a master sheet.</div>
+    <div class="row" style="margin-top:6px">
+      <div>
+        <label>Reuse a saved study template</label>
+        <select id="tplPick"><option value="">— none —</option></select>
+      </div>
+      <div style="flex:0 0 auto;align-self:flex-end">
+        <button id="tplLoadBtn" class="secondary"
+          style="margin-top:0">Load</button>
+      </div>
+    </div>
+    <div id="instBox"></div>
+    <button id="instAddBtn" class="secondary">+ Add an instrument</button>
+    <div style="margin-top:14px">
+      <button id="instScoreBtn">Validate &amp; score</button>
+      <input id="tplName" placeholder="study name to save as template"
+        style="margin-left:10px;padding:9px 10px;border:1px solid
+        var(--line);background:var(--field);font-family:inherit;
+        font-size:14px;width:240px">
+      <button id="tplSaveBtn" class="secondary">Save template</button>
+    </div>
+    <div id="s2bmsg"></div>
+    <div class="hint" style="margin-top:8px">You can skip this step if
+      your file has no survey instruments to score.</div>
+  </section>
+
+  <!-- STEP 2c: reshape repeated measures -->
+  <section class="step locked" id="s2c">
+    <h2><span class="num">2c</span>Reshape repeated measures
+      <span style="font-size:11px;color:var(--mut);text-transform:none;
+      letter-spacing:0;font-weight:400">(optional)</span></h2>
+    <div class="hint">If repeated factors (trial, time, side) are spread
+      across columns like <code>rightscore_trial1 … leftgrip_trial2</code>,
+      convert them to <b>long</b> form so the within-subject and mixed
+      analyses can use them. It detects the factors and measures from the
+      selected column names — <b>several at once</b> (e.g.
+      <code>side</code> + <code>trial</code>, with <code>score</code> and
+      <code>grip</code> kept as separate columns) — and shows a preview to
+      confirm before anything changes. The result is tagged so it can't be
+      misused in a between-groups test (which would reintroduce
+      pseudoreplication).</div>
+    <label>Columns that hold the repeated measure(s)</label>
+    <select id="rsCols" multiple size="8" style="height:150px"></select>
+    <div class="hint">Hold Cmd/Ctrl to multi-select. Select all the
+      repeated columns (e.g. all the trial/side score and grip columns).
+      Survey-item columns like <code>sus_1</code> are not repeated factors
+      — leave them unselected and they ride along untouched.</div>
+    <button id="rsProposeBtn" class="secondary">Propose reshape →</button>
+    <div id="rsmsg"></div>
+    <div class="hint" style="margin-top:8px">Skip this step if your data
+      is already in long format, or has no repeated factor.</div>
+  </section>
+
+  <!-- STEP 2d: expand multi-select fields -->
+  <section class="step locked" id="s2d">
+    <h2><span class="num">2d</span>Expand multi-select fields
+      <span style="font-size:11px;color:var(--mut);text-transform:none;
+      letter-spacing:0;font-weight:400">(optional)</span></h2>
+    <div class="hint">If a column stores several chosen codes as one
+      delimited string (e.g. <code>activites = "1,2,8"</code>), expand it
+      into 0/1 indicator columns — one per code — so it can be used as a
+      predictor, covariate or outcome. Text multi-select columns otherwise
+      crash the analyses (they can't be averaged). Pick the column and
+      confirm the parse before anything changes.</div>
+    <div class="row">
+      <div><label>Column(s) to expand</label>
+        <select id="exCol" multiple size="6" style="height:130px"></select>
+        <div class="hint">Hold Cmd/Ctrl to pick several; each is expanded
+          independently with its own preview and guards.</div></div>
+      <div style="flex:0 0 auto"><label>Delimiter</label>
+        <select id="exDelim">
+          <option value="">auto-detect</option>
+          <option value=",">, (comma)</option>
+          <option value=";">; (semicolon)</option>
+          <option value="|">| (pipe)</option>
+        </select></div>
+    </div>
+    <label>Codebook — optional, one per line as <code>token: label</code>
+      (so a column reads <code>activites_running</code> not
+      <code>activites_1</code>)</label>
+    <textarea id="exBook" rows="3" placeholder="1: running&#10;2: cycling"
+      style="width:100%;font-family:monospace"></textarea>
+    <button id="exProposeBtn" class="secondary">Propose expansion →</button>
+    <div id="exmsg"></div>
+    <div class="hint" style="margin-top:8px">Skip this step if you have no
+      multi-select (multi-code) columns.</div>
+  </section>
+
+  <!-- STEP 3: integrity -->
+  <section class="step locked" id="s3">
+    <h2><span class="num">3</span>Data integrity check</h2>
+    <div class="row">
+      <div>
+        <label>Grouping columns to size-check</label>
+        <select id="grpcheck" multiple></select>
+      </div>
+    </div>
+    <button id="intBtn">Run integrity check</button>
+    <div id="s3msg"></div>
+  </section>
+
+  <!-- STEP 4a: between-groups comparison -->
+  <section class="step locked" id="s4a">
+    <h2><span class="num">4a</span>Compare across groups
+      <span style="font-size:11px;color:var(--mut);text-transform:none;
+      letter-spacing:0;font-weight:400">(between-subjects: cohort, gender, condition)</span></h2>
+    <div class="hint">This is the home for all between-groups
+      comparisons — for one outcome or many at once. Pick a grouping
+      factor and one or more outcomes; the engine compares the groups for
+      every outcome (the omnibus across 3+ groups, with pairwise
+      follow-ups where it permits; a single contrast when there are two
+      groups). Assumptions are checked automatically and FDR correction
+      is applied across the whole family on export. For within-subject,
+      mixed, correlation, ANCOVA or regression, use step 4 below.</div>
+    <div class="row">
+      <div>
+        <label>Group by</label>
+        <select id="autoGroup"></select>
+      </div>
+      <div>
+        <label>Outcomes (one or more)</label>
+        <select id="autoOutcomes" multiple size="10"
+          style="height:200px"></select>
+        <div class="hint">Hold Cmd/Ctrl to multi-select. Scored
+          subscales appear here after step 2b.</div>
+      </div>
+    </div>
+    <div class="row" style="align-items:flex-end">
+      <div style="flex:0 0 auto">
+        <label>Restrict to group levels (optional)</label>
+        <select id="autoFilter" multiple size="4"
+          style="height:90px;min-width:140px"></select>
+        <div class="hint">e.g. SPGQ excludes solo cohort.</div>
+      </div>
+      <div style="flex:0 0 auto;align-self:flex-end">
+        <button id="autoBtn" style="margin-top:0">Run all</button>
+      </div>
+    </div>
+    <label style="display:inline-flex;align-items:center;gap:6px;font-weight:400;margin-top:8px">
+      <input type="checkbox" id="autoCollapse" style="width:auto">
+      Collapse repeated measures to one value per participant (mean)</label>
+    <div class="hint">Off by default. A reshaped within-subject measure
+      (e.g. <code>score</code>) can't be compared between groups directly —
+      that would pseudoreplicate. Tick this to test the per-participant
+      mean (e.g. <code>score_mean</code>) instead.</div>
+    <div id="s4amsg"></div>
+  </section>
+
+  <!-- STEP 4: analysis -->
+  <section class="step locked" id="s4">
+    <h2><span class="num">4</span>Other analyses
+      <span style="font-size:11px;color:var(--mut);text-transform:none;
+      letter-spacing:0;font-weight:400">(within, mixed, correlation, ANCOVA, regression)</span></h2>
+    <div class="hint">For designs other than a straight between-groups
+      comparison. (Comparing independent groups lives in step 4a above,
+      where one or many outcomes are handled together.)</div>
+    <label>Analysis type</label>
+    <select id="kind">
+      <option value="">— select —</option>
+      <option value="within">Compare two within-participant conditions (pre/post, R vs L, Trial1 vs Trial3)</option>
+      <option value="mixed">Group &times; repeated factor (e.g. cohort &times; trial)</option>
+      <option value="correlation">Relationship between two measures</option>
+      <option value="ancova">Group comparison adjusted for covariates (ANCOVA)</option>
+      <option value="regression">Predict an outcome from several variables</option>
+    </select>
+    <div id="argbox"></div>
+    <button id="runBtn" disabled>Run analysis</button>
+    <div id="s4msg"></div>
+  </section>
+
+  <!-- results -->
+  <section class="step locked" id="s5">
+    <h2><span class="num">5</span>Results</h2>
+    <label style="display:inline-flex;align-items:center;gap:6px;font-weight:400">
+      <input type="checkbox" id="sigOnly" style="width:auto">
+      Show only significant results (p &lt; .05)</label>
+    <span id="sigNote" class="hint" style="margin-left:10px"></span>
+    <div class="hint">Filters on the raw p-value shown here; the exported
+      workbook also reports FDR-adjusted p-values.</div>
+    <div id="results"></div>
+    <button id="exportBtn" class="secondary">Export workbook (de-identified, with provenance)</button>
+    <div id="expmsg"></div>
+  </section>
+
+  <footer>
+    Every result records the test used and why. Raw and
+    multiplicity-corrected p-values are reported together on export.
+    This tool stops rather than guess when assumptions or sample size
+    do not support an analysis.
+  </footer>
+</div>
+
+<script>
+const api=(r,b)=>fetch(r,{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify(b||{})}).then(x=>x.json());
+let COLS=[];
+const $=id=>document.getElementById(id);
+const unlock=id=>$(id).classList.remove("locked");
+const opt=(v,t)=>`<option value="${v}">${t||v}</option>`;
+const fill=(sel,arr,ph)=>{sel.innerHTML=(ph?opt("",ph):"")+
+  arr.map(c=>opt(c)).join("");};
+
+$("file").addEventListener("change",async e=>{
+  const f=e.target.files[0]; if(!f)return;
+  $("s1msg").innerHTML='<span class="spin">Reading…</span>';
+  const b64=await new Promise(res=>{const r=new FileReader();
+    r.onload=()=>res(r.result.split(",")[1]);r.readAsDataURL(f);});
+  const j=await api("/upload",{file_b64:b64,filename:f.name});
+  if(j.error){$("s1msg").innerHTML=`<div class="err">${j.error}</div>`;return;}
+  COLS=j.columns;
+  const sel=$("subject");
+  sel.innerHTML=
+    '<option value="__already_deidentified__">— File is already de-identified (no ID column) —</option>'
+    + COLS.map(c=>`<option value="${c}">${c}</option>`).join("");
+  $("s1msg").innerHTML=`<div class="ok">Loaded — ${COLS.length} columns found.</div>`;
+  unlock("s2");
+});
+
+$("setupBtn").addEventListener("click",async()=>{
+  $("s2msg").innerHTML='<span class="spin">De-identifying…</span>';
+  const j=await api("/setup",{subject_col:$("subject").value});
+  if(j.error){$("s2msg").innerHTML=`<div class="err">${j.error}</div>`;return;}
+  const q=Object.entries(j.quarantined||{})
+    .map(([k,v])=>`<span class="pill">${k} → ${v}</span>`).join("");
+  $("s2msg").innerHTML=
+    `<div class="ok">${j.n_participants} participants. Identifier removed.</div>`+
+    (q?`<div class="quar"><b>Excluded from analysis & export</b> (kept private):<br>${q}</div>`:"");
+  fill($("grpcheck"),j.analysis_columns);
+  window.ACOLS=j.analysis_columns;
+  window.RESHAPE=null;                 // fresh upload: no reshape yet
+  unlock("s2b");
+  unlock("s2c");
+  unlock("s2d");
+  unlock("s3");
+  populateReshapeCols();
+  populateExpandCols();
+  loadInstrumentCatalogue();
+  refreshTemplateList();
+});
+
+// ---- Wide -> long reshape (repeated measures) ----
+function populateReshapeCols(){
+  const sel=$("rsCols");
+  if(sel) sel.innerHTML=(window.ACOLS||[]).map(c=>opt(c)).join("");
+}
+function renderReshapePreview(spec){
+  if(!spec.ok){$("rsmsg").innerHTML=
+    `<div class="err">${escHtml(spec.error||"Could not detect a repeated factor in those columns.")}</div>`;
+    return;}
+  const fl=Object.entries(spec.factor_levels||{}).map(([f,lv])=>
+    `<li><b>${escHtml(f)}</b>: ${lv.map(escHtml).join(", ")}</li>`).join("");
+  const warns=(spec.warnings||[]).map(w=>
+    `<div class="finding WARNING"><span class="sev">CHECK</span>${escHtml(w)}</div>`).join("");
+  $("rsmsg").innerHTML=
+    `<div class="finding WARNING"><span class="sev">CONFIRM</span>
+     Detected ${(spec.factors||[]).length} repeated factor(s) and
+     ${(spec.measures||[]).length} measure(s). Nothing is reshaped until
+     you click Apply.</div>
+     <div class="ok">${escHtml(spec.preview||"")}</div>
+     <div style="margin-top:6px"><b>Factors &amp; levels</b><ul style="margin:4px 0">${fl}</ul>
+     <b>Measures</b> (each becomes its own value column):
+     ${(spec.measures||[]).map(escHtml).join(", ")}</div>
+     ${warns}
+     <button onclick="confirmReshape()">Apply reshape</button>
+     <button class="secondary" onclick="$('rsmsg').innerHTML=''">Cancel</button>`;
+}
+async function confirmReshape(){
+  $("rsmsg").innerHTML='<span class="spin">Reshaping…</span>';
+  const j=await api("/reshape/apply",{columns:window._reshapeCols||[]});
+  if(j.error){$("rsmsg").innerHTML=`<div class="err">${escHtml(j.error)}</div>`;return;}
+  window.ACOLS=j.analysis_columns;
+  // Remember the tagged long frame so step-4 pickers source from it:
+  // value = measures, condition/within = factors, between = the rest.
+  window.RESHAPE={factors:j.factors||[],measures:j.measures||[],
+                  columns:j.analysis_columns||[]};
+  fill($("grpcheck"),window.ACOLS);
+  populateReshapeCols();
+  populateExpandCols();
+  const facs=(j.factors||[]).join(" × ");
+  $("rsmsg").innerHTML=
+    `<div class="ok">Reshaped to long: ${j.n_rows} rows
+     (${j.n_participants} participants × ${escHtml(facs)}). Measures:
+     ${(j.measures||[]).map(escHtml).join(", ")}. Use the within-subjects
+     or mixed analysis for these — the tool refuses to compare them
+     between independent groups (that would average over
+     ${escHtml(facs)}).</div>`;
+}
+$("rsProposeBtn").addEventListener("click",async()=>{
+  const cols=[...$("rsCols").selectedOptions].map(o=>o.value);
+  if(cols.length<2){$("rsmsg").innerHTML=
+    `<div class="err">Select at least two columns of the repeated
+     factor(s).</div>`;return;}
+  window._reshapeCols=cols;
+  $("rsmsg").innerHTML='<span class="spin">Detecting factors…</span>';
+  const spec=await api("/reshape/propose",{columns:cols});
+  renderReshapePreview(spec);
+});
+
+// ---- Expand multi-select fields (step 2d) ----
+function populateExpandCols(){
+  const sel=$("exCol");
+  if(sel) sel.innerHTML=(activeCols()||[]).map(c=>opt(c)).join("");
+}
+function parseCodebook(){
+  const m={};
+  (($("exBook").value)||"").split(/\n+/).forEach(line=>{
+    line=line.trim(); if(!line||line.indexOf(":")<0) return;
+    const tok=line.slice(0,line.indexOf(":")).trim();
+    const lab=line.slice(line.indexOf(":")+1).trim();
+    if(tok&&lab) m[tok]=lab;
+  });
+  return m;
+}
+// One independent preview card per selected column.
+function expandCard(col,spec,i){
+  if(!spec.ok)
+    return `<div class="result" id="excard_${i}" style="margin-top:10px">
+      <div class="ttl">${escHtml(col)}</div>
+      <div class="err">${escHtml(spec.error||"Cannot expand this column.")}</div></div>`;
+  const warns=(spec.warnings||[]).map(w=>
+    `<div class="finding WARNING"><span class="sev">CHECK</span>${escHtml(w)}</div>`).join("");
+  const tokrows=(spec.tokens||[]).map((t,k)=>
+    `<li><code>${escHtml(t)}</code> → <code>${escHtml(spec.proposed_columns[k])}</code>`+
+    ` <span class="hint">(${spec.token_counts[t]} rows)</span></li>`).join("");
+  const decBox=spec.decimal_ambiguous?
+    `<div style="margin-top:4px"><label style="font-weight:400"><input type="checkbox" id="exConfirmDec_${i}" style="width:auto;margin-right:6px">I confirm this is a multi-select, not the decimal number it resembles</label></div>`:"";
+  const freeBox=spec.free_text?
+    `<div style="margin-top:4px"><label style="font-weight:400"><input type="checkbox" id="exAllowFree_${i}" style="width:auto;margin-right:6px">Expand anyway (override the free-text guard)</label></div>`:"";
+  return `<div class="result" id="excard_${i}" style="margin-top:10px">
+     <div class="ttl">${escHtml(col)}</div>
+     <div class="finding WARNING"><span class="sev">CONFIRM</span>
+      Delimiter <code>${escHtml(spec.delimiter||"(none)")}</code>;
+      ${(spec.tokens||[]).length} code(s) → ${(spec.proposed_columns||[]).length}
+      indicator column(s); ${spec.empty_rows} blank row(s).</div>
+     ${warns}
+     <div style="margin-top:6px"><b>Codes → columns</b><ul style="margin:4px 0">${tokrows}</ul></div>
+     <div class="row">
+       <div style="flex:0 0 auto"><label>Blank/missing cells become</label>
+         <select id="exEmpty_${i}"><option value="zeros">all zeros (no option selected)</option>
+           <option value="nan">all blank (NaN)</option></select></div>
+       <div style="flex:0 0 auto;align-self:flex-end">
+         <label style="font-weight:400"><input type="checkbox" id="exDrop_${i}" checked style="width:auto;margin-right:6px">Drop the original column</label></div>
+     </div>
+     ${decBox}${freeBox}
+     <button onclick="confirmExpandCol(${i})">Apply expansion</button></div>`;
+}
+function renderExpandPreviews(items){
+  window._exItems=items;
+  $("exmsg").innerHTML=
+    `<div class="hint">Each column below is expanded independently — review
+     and apply each one.</div>`+
+    items.map((it,i)=>expandCard(it.column,it.spec,i)).join("")+
+    `<div style="margin-top:8px"><button class="secondary"
+     onclick="$('exmsg').innerHTML=''">Cancel</button></div>`;
+}
+async function confirmExpandCol(i){
+  const it=(window._exItems||[])[i];
+  if(!it||!it.spec.ok) return;
+  const g=id=>document.getElementById(id);
+  const body={
+    column:it.column,
+    delimiter:$("exDelim").value||null,
+    codebook:parseCodebook(),
+    empty:g(`exEmpty_${i}`)?g(`exEmpty_${i}`).value:"zeros",
+    drop_original:g(`exDrop_${i}`)?g(`exDrop_${i}`).checked:true,
+    confirm_decimal:g(`exConfirmDec_${i}`)?g(`exConfirmDec_${i}`).checked:false,
+    allow_free_text:g(`exAllowFree_${i}`)?g(`exAllowFree_${i}`).checked:false};
+  const card=g(`excard_${i}`);
+  if(card) card.insertAdjacentHTML("beforeend",'<div class="hint"><span class="spin">Expanding…</span></div>');
+  const j=await api("/expand/apply",body);
+  if(j.error){if(card) card.insertAdjacentHTML("beforeend",`<div class="err">${escHtml(j.error)}</div>`);return;}
+  window.ACOLS=j.analysis_columns;
+  if(window.RESHAPE) window.RESHAPE.columns=j.analysis_columns;
+  fill($("grpcheck"),window.ACOLS);
+  populateReshapeCols(); populateExpandCols();
+  if(card) card.innerHTML=
+    `<div class="ttl">${escHtml(j.source_column)}</div>
+     <div class="ok">Expanded into: ${j.indicator_columns.map(escHtml).join(", ")}`+
+    `${j.dropped?" (original dropped)":""}. These 0/1 columns are now available below.</div>`;
+}
+$("exProposeBtn").addEventListener("click",async()=>{
+  const cols=[...$("exCol").selectedOptions].map(o=>o.value).filter(Boolean);
+  if(!cols.length){$("exmsg").innerHTML=`<div class="err">Pick at least one column to expand.</div>`;return;}
+  $("exmsg").innerHTML='<span class="spin">Inspecting…</span>';
+  const items=[];
+  for(const col of cols){
+    const spec=await api("/expand/propose",
+      {column:col,delimiter:$("exDelim").value||null,codebook:parseCodebook()});
+    items.push({column:col,spec});
+  }
+  renderExpandPreviews(items);
+});
+
+// ---- Instrument templates ----
+let INST_CATALOG={}, instRows=0;
+async function loadInstrumentCatalogue(){
+  const j=await api("/instruments/list",{});
+  INST_CATALOG=j.instruments||{};
+}
+async function refreshTemplateList(){
+  const j=await api("/instruments/load_template",{});
+  fill($("tplPick"),(j.templates||[]),"— none —");
+}
+function instOptions(){
+  return Object.entries(INST_CATALOG).map(([k,v])=>
+    `<option value="${k}">${v.label}</option>`).join("");
+}
+function addInstrumentRow(preInst,preCols,preConfig){
+  const id=instRows++;
+  const wrap=document.createElement("div");
+  wrap.className="result"; wrap.style.marginTop="12px";
+  wrap.id=`inst_${id}`;
+  wrap.innerHTML=
+    `<div class="row"><div><label>Instrument</label>
+      <select id="instkind_${id}"><option value="">— select —</option>
+      ${instOptions()}</select></div>
+     <div style="flex:0 0 auto;align-self:flex-end">
+      <button class="secondary" style="margin-top:0"
+       onclick="document.getElementById('inst_${id}').remove()">Remove</button>
+     </div></div>
+     <div class="hint" id="insthint_${id}"></div>
+     <label>Columns for this instrument (in survey order)</label>
+     <select id="instcols_${id}" multiple size="8"
+       style="height:150px">${window.ACOLS.map(c=>
+       `<option value="${c}">${c}</option>`).join("")}</select>
+     <div class="hint">Tip: hold Ctrl/Cmd to multi-select. Order
+       follows the order you click.</div>
+     <div id="instcfg_${id}" style="display:none;margin-top:10px;
+       padding:10px;border:1px dashed #C9C4B6;border-radius:6px">
+       <div class="hint" style="margin-top:0">You define this
+         instrument. Item numbers below are 1-based positions into the
+         columns you selected above, in that order. Nothing is guessed.</div>
+       <label>Scale maximum (the highest possible response value)</label>
+       <input id="instmax_${id}" type="number" min="2" value="5"
+         style="width:90px">
+       <label>Reverse-keyed item numbers (comma-separated, optional)</label>
+       <input id="instrev_${id}" type="text" placeholder="e.g. 4, 7">
+       <label>Subscales — one per line, as <code>name: item numbers</code></label>
+       <textarea id="instsub_${id}" rows="4"
+         placeholder="usability: 1,2,3&#10;satisfaction: 4,5,6"
+         style="width:100%;font-family:monospace"></textarea>
+     </div>
+     <div id="insttlx_${id}" style="display:none;margin-top:10px;
+       padding:10px;border:1px dashed #C9C4B6;border-radius:6px">
+       <label style="margin-top:0">Response-scale maximum your TLX
+         sliders used</label>
+       <select id="insttlxmax_${id}">
+         <option value="20">0–20 (21-point handbook scale)</option>
+         <option value="100">0–100</option>
+       </select>
+       <div class="hint">Values are rescaled to 0–100 before averaging,
+         so this must match how the data was collected.</div>
+       <label style="margin-top:10px"><input type="checkbox"
+         id="insttlxrev_${id}" style="width:auto;margin-right:6px">Reverse
+         Performance (my survey anchored it as "how successful" —
+         higher = better)</label>
+       <div class="hint">Tick this so all six point the same workload
+         direction (higher = more load); the column is then named
+         <code>nasa_tlx_workload</code>. Leave it off for a standard TLX
+         (Performance anchored good→poor) — column <code>nasa_tlx_raw</code>.</div>
+       <label>Performance is item #</label>
+       <input id="insttlxperf_${id}" type="number" min="1" max="6"
+         value="4" style="width:70px">
+       <div class="hint">In the standard order (Mental, Physical,
+         Temporal, Performance, Effort, Frustration), Performance is item 4.</div>
+     </div>`;
+  $("instBox").appendChild(wrap);
+  const sel=document.getElementById(`instkind_${id}`);
+  sel.addEventListener("change",()=>{
+    const spec=INST_CATALOG[sel.value];
+    document.getElementById(`insthint_${id}`).innerHTML=
+      spec?`<b>${spec.scale}.</b> ${spec.note}`:"";
+    document.getElementById(`instcfg_${id}`).style.display=
+      (sel.value==="custom")?"block":"none";
+    document.getElementById(`insttlx_${id}`).style.display=
+      (sel.value==="nasa_tlx")?"block":"none";
+  });
+  if(preInst){sel.value=preInst;sel.dispatchEvent(new Event("change"));}
+  if(preCols){
+    const cs=document.getElementById(`instcols_${id}`);
+    [...cs.options].forEach(o=>{if(preCols.includes(o.value))o.selected=true;});
+  }
+  if(preConfig){
+    if(preConfig.scale_max!=null)
+      document.getElementById(`instmax_${id}`).value=preConfig.scale_max;
+    document.getElementById(`instrev_${id}`).value=
+      (preConfig.reverse_items||[]).join(", ");
+    document.getElementById(`instsub_${id}`).value=
+      Object.entries(preConfig.subscales||{})
+        .map(([n,items])=>`${n}: ${items.join(", ")}`).join("\n");
+    if(preConfig.raw_scale_max!=null)
+      document.getElementById(`insttlxmax_${id}`).value=preConfig.raw_scale_max;
+    if(preConfig.reverse_performance!=null)
+      document.getElementById(`insttlxrev_${id}`).checked=!!preConfig.reverse_performance;
+    if(preConfig.performance_item!=null)
+      document.getElementById(`insttlxperf_${id}`).value=preConfig.performance_item;
+  }
+  return id;
+}
+const parseIntList=s=>(s||"").split(/[\s,]+/).map(x=>x.trim())
+  .filter(Boolean).map(Number).filter(n=>!isNaN(n));
+function collectConfigForRow(id){
+  const subs={};
+  (document.getElementById(`instsub_${id}`).value||"").split(/\n+/)
+    .forEach(line=>{
+      line=line.trim(); if(!line||line.indexOf(":")<0) return;
+      const name=line.slice(0,line.indexOf(":")).trim();
+      const items=parseIntList(line.slice(line.indexOf(":")+1));
+      if(name&&items.length) subs[name]=items;
+    });
+  const smax=Number(document.getElementById(`instmax_${id}`).value);
+  return {subscales:subs,
+          reverse_items:parseIntList(document.getElementById(`instrev_${id}`).value),
+          scale_max:isNaN(smax)?null:smax};
+}
+function collectMappings(){
+  const m={};
+  document.querySelectorAll("[id^=inst_]").forEach(w=>{
+    const id=w.id.split("_")[1];
+    const k=document.getElementById(`instkind_${id}`);
+    const c=document.getElementById(`instcols_${id}`);
+    if(k&&k.value&&c){
+      const cols=[...c.selectedOptions].map(o=>o.value);
+      if(cols.length)m[k.value]=cols;
+    }
+  });
+  return m;
+}
+function collectConfigs(){
+  const cfg={};
+  document.querySelectorAll("[id^=inst_]").forEach(w=>{
+    const id=w.id.split("_")[1];
+    const k=document.getElementById(`instkind_${id}`);
+    if(!k) return;
+    if(k.value==="custom") cfg["custom"]=collectConfigForRow(id);
+    else if(k.value==="nasa_tlx")
+      cfg["nasa_tlx"]={
+        raw_scale_max:Number(document.getElementById(`insttlxmax_${id}`).value),
+        reverse_performance:document.getElementById(`insttlxrev_${id}`).checked,
+        performance_item:Number(document.getElementById(`insttlxperf_${id}`).value)};
+  });
+  return cfg;
+}
+$("instAddBtn").addEventListener("click",()=>addInstrumentRow());
+const escAttr=s=>String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;");
+const escHtml=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+  .replace(/>/g,"&gt;");
+
+// Render the text-label -> number confirmation table. The conversion is
+// NEVER silent: the user sees every label and confirms/edits the number
+// before scoring proceeds (see engine/recode.py, DECISIONS #18).
+function renderRecodeEditor(d,headHtml){
+  const rows=d.mapping.map((m,i)=>{
+    const v=(m.proposed!=null)?m.proposed:"";
+    const cls=(m.proposed!=null)?"":' style="background:#fff6f6"';
+    return `<tr><td style="padding:3px 14px 3px 0">${escHtml(m.label)}</td>
+      <td><input id="rcd_${i}" data-label="${escAttr(m.label)}"
+        type="number" step="any" value="${v}"${cls}
+        style="width:90px"></td></tr>`;
+  }).join("");
+  $("s2bmsg").innerHTML=headHtml+
+    `<div class="finding WARNING"><span class="sev">CONVERT</span>
+     Some declared columns store answers as text, not numbers
+     (${d.text_columns.map(escHtml).join(", ")}). Confirm how each label
+     becomes a number before scoring. Rows highlighted in red are not
+     recognised automatically — fill in a number. Nothing is converted
+     until you click below.</div>
+     <table style="margin:8px 0">${rows}</table>
+     <button onclick="confirmRecodeAndScore()">Confirm conversion &amp; score</button>
+     <button class="secondary" onclick="$('s2bmsg').innerHTML=''">Cancel</button>`;
+}
+function readRecodeInputs(){
+  const m={};
+  document.querySelectorAll("[id^=rcd_]").forEach(inp=>{
+    const val=inp.value.trim();
+    if(val!=="") m[inp.dataset.label]=Number(val);
+  });
+  return m;
+}
+async function doScore(mappings,recode,headHtml){
+  $("s2bmsg").innerHTML=(headHtml||"")+'<span class="spin">Scoring…</span>';
+  const configs=collectConfigs();
+  const body=recode?{mappings,configs,recode}:{mappings,configs};
+  const s=await api("/instruments/score",body);
+  if(s.error){$("s2bmsg").innerHTML=(headHtml||"")+
+    `<div class="err">${escHtml(s.error)}</div>`;return;}
+  window.ACOLS=s.analysis_columns;
+  fill($("grpcheck"),window.ACOLS);
+  if(typeof populateReshapeCols==="function") populateReshapeCols();
+  const w=(s.warnings||[]).map(x=>
+    `<div class="finding WARNING"><span class="sev">WARNING</span>${x}</div>`
+    ).join("");
+  const rc=(s.recoded_columns&&s.recoded_columns.length)?
+    `<div class="ok">Converted text answers to numbers in: ${
+     s.recoded_columns.map(escHtml).join(", ")}.</div>`:"";
+  $("s2bmsg").innerHTML=(headHtml||"")+rc+
+    `<div class="ok">Scored: ${s.scored_columns.join(", ")}. These are
+     now available as analysis variables below.</div>`+w;
+}
+async function confirmRecodeAndScore(){
+  const recode=readRecodeInputs();
+  const ps=window._pendingScore||{};
+  await doScore(ps.mappings,recode,ps.headHtml);
+}
+$("instScoreBtn").addEventListener("click",async()=>{
+  const mappings=collectMappings();
+  if(!Object.keys(mappings).length){
+    $("s2bmsg").innerHTML=
+      `<div class="err">Add at least one instrument first, or skip
+       this step.</div>`;return;}
+  $("s2bmsg").innerHTML='<span class="spin">Validating…</span>';
+  const configs=collectConfigs();
+  const v=await api("/instruments/validate",{mappings,configs});
+  let bad=false,h="";
+  for(const [inst,r] of Object.entries(v.results||{})){
+    const cls=r.ok?"ok":"err";
+    h+=`<div class="${cls}" style="margin-top:6px">${inst}: ${
+      r.messages.join(" ")}</div>`;
+    if(!r.ok)bad=true;
+  }
+  if(bad){$("s2bmsg").innerHTML=h+
+    `<div class="err">Fix the mappings above before scoring
+     (a mis-declared instrument silently corrupts results).</div>`;
+    return;}
+  // Detect text-coded columns that need confirming BEFORE scoring.
+  const d=await api("/instruments/detect_labels",{mappings,configs});
+  if(d.has_text){
+    window._pendingScore={mappings,headHtml:h};
+    renderRecodeEditor(d,h);
+    return;
+  }
+  await doScore(mappings,null,h);
+});
+$("tplSaveBtn").addEventListener("click",async()=>{
+  const mappings=collectMappings();
+  const name=$("tplName").value.trim();
+  if(!name||!Object.keys(mappings).length){
+    $("s2bmsg").innerHTML=`<div class="err">Enter a study name and at
+     least one instrument to save a template.</div>`;return;}
+  const j=await api("/instruments/save_template",
+    {study:name,mappings,configs:collectConfigs()});
+  $("s2bmsg").innerHTML=`<div class="ok">Template saved (${j.path}).
+   Reuse it on the next export of this study.</div>`;
+  refreshTemplateList();
+});
+$("tplLoadBtn").addEventListener("click",async()=>{
+  const name=$("tplPick").value;
+  if(!name)return;
+  const j=await api("/instruments/load_template",{name});
+  $("instBox").innerHTML="";
+  for(const [inst,cols] of Object.entries(j.mappings||{}))
+    addInstrumentRow(inst,cols,(j.configs||{})[inst]);
+  const notes=Object.entries(j.validation||{}).map(([i,v])=>
+    `<div class="${v.ok?'ok':'err'}" style="margin-top:6px">${i}: ${
+     v.messages.join(" ")}</div>`).join("");
+  $("s2bmsg").innerHTML=
+    `<div class="ok">Loaded template "${j.study}". Re-checked against
+     this file:</div>`+notes;
+});
+
+$("intBtn").addEventListener("click",async()=>{
+  const g=[...$("grpcheck").selectedOptions].map(o=>o.value);
+  $("s3msg").innerHTML='<span class="spin">Checking…</span>';
+  const j=await api("/integrity",{group_cols:g});
+  if(j.error){$("s3msg").innerHTML=`<div class="err">${j.error}</div>`;return;}
+  let h=j.findings.map(f=>
+    `<div class="finding ${f.severity}"><span class="sev">${f.severity}</span>`+
+    `${f.column?"["+f.column+"] ":""}${f.message}</div>`).join("")
+    ||'<div class="ok">No issues found.</div>';
+  if(j.has_blocking) h+=`<div class="err">Blocking issues above must be
+    resolved in the source data before those columns can be analysed.
+    You may still run analyses on unaffected columns.</div>`;
+  else h+=`<div class="ok" style="margin-top:8px">Cleared — you may proceed.</div>`;
+  $("s3msg").innerHTML=h;
+  await populateAutoPickers();
+  unlock("s4a");
+  unlock("s4");
+});
+
+// ---- Auto-run all relevant comparisons ----
+async function populateAutoPickers(){
+  // Outcome classification comes from the SAME Python resolver the CLI
+  // uses (engine.plan), not a front-end regex: scored subscales are
+  // pre-selected; raw questionnaire items (guess_51, sus_1, ...) are NOT
+  // auto-promoted - they appear, flagged, but unselected, so they only
+  // become outcomes if the user explicitly picks them.
+  const j = await api("/columns/classify", {});
+  const scored = j.scored || [], other = j.other || [], raw = j.raw_items || [];
+  const all = j.all || window.ACOLS || [];
+  fill($("autoGroup"), all, "— select —");
+  $("autoOutcomes").innerHTML =
+    scored.map(c=>`<option value="${c}" selected>${c}</option>`).join("")
+    + other.map(c=>`<option value="${c}">${c}</option>`).join("")
+    + raw.map(c=>`<option value="${c}">${c} — raw item (not an outcome unless chosen)</option>`).join("");
+  $("autoFilter").innerHTML = "";
+  // When group changes, populate the levels filter from its values.
+  $("autoGroup").addEventListener("change", async () => {
+    const g = $("autoGroup").value;
+    if (!g) { $("autoFilter").innerHTML = ""; return; }
+    const j2 = await api("/levels", {column: g});
+    $("autoFilter").innerHTML = (j2.levels || [])
+      .map(v=>`<option value="${v}">${v}</option>`).join("");
+  });
+}
+
+$("autoBtn").addEventListener("click", async () => {
+  const group = $("autoGroup").value;
+  const outcomes = [...$("autoOutcomes").selectedOptions].map(o=>o.value);
+  const filter = [...$("autoFilter").selectedOptions].map(o=>o.value);
+  if (!group || !outcomes.length) {
+    $("s4amsg").innerHTML =
+      `<div class="err">Pick a grouping factor and at least one
+       outcome.</div>`;
+    return;
+  }
+  $("s4amsg").innerHTML =
+    `<span class="spin">Running ${outcomes.length} omnibus
+     comparison(s) and their pairwise follow-ups…</span>`;
+  const j = await api("/auto_compare", {
+    group, outcomes,
+    cohort_filter: filter.length ? filter : null,
+    collapse: $("autoCollapse").checked,
+  });
+  if (j.error) {
+    $("s4amsg").innerHTML = `<div class="err">${j.error}</div>`;
+    return;
+  }
+  // Show a compact summary and render each result inline like the
+  // single-analysis path does, so the user sees everything. Any
+  // outcome that was NOT tested (e.g. a within-subject repeated measure)
+  // is explained, never silently dropped.
+  const sig = (j.results || []).filter(r => r.p_value !== null
+                                            && r.p_value < 0.05).length;
+  const msgs = (j.messages || []).map(m =>
+    `<div class="finding WARNING"><span class="sev">NOT TESTED</span>${escHtml(m.message)}</div>`
+    ).join("");
+  $("s4amsg").innerHTML =
+    `<div class="${j.results.length?"ok":"err"}">Ran ${j.results.length}
+     comparison(s); ${sig} reached p &lt; .05.${
+     j.results.length?" Results below.":""}</div>` + msgs;
+  for (const r of (j.results || [])) renderResultBlock(r);
+  if (j.results.length) unlock("s5");
+});
+
+function renderResultBlock(j){
+  const t = j.table;
+  const tbl = t ? `<table><tr>${t.columns.map(c=>`<th>${c}</th>`).join("")}</tr>`+
+    t.rows.map(r=>`<tr>${r.map(x=>`<td>${x===null?"":
+      (typeof x==="number"?(+x).toFixed(4):x)}</td>`).join("")}</tr>`).join("")+
+    `</table>` : "";
+  const sig = (j.p_value !== null && j.p_value !== undefined
+               && j.p_value < 0.05) ? 1 : 0;
+  $("results").insertAdjacentHTML("beforeend",
+    `<div class="result" data-sig="${sig}"><div class="ttl">${j.name}</div>
+     <div class="test">${j.test_used}</div>
+     <div class="why">Why this test: ${j.reason}</div>
+     <div class="say">${j.plain_summary}</div>
+     ${tbl}
+     <div class="meth"><b>For your methods section:</b> ${j.methods_sentence||""}</div>
+     ${(j.notes||[]).map(n=>`<div class="meth">${n}</div>`).join("")}
+     </div>`);
+  applyResultFilter();
+}
+
+// Optional "significant only" filter for the results list. Hides result
+// blocks whose raw p-value is not < .05 (a result with no p-value is
+// treated as not significant). Toggling re-applies to all blocks.
+function applyResultFilter(){
+  const on = $("sigOnly") && $("sigOnly").checked;
+  const blocks = [...document.querySelectorAll("#results .result")];
+  let shown = 0;
+  blocks.forEach(el=>{
+    const vis = !on || el.dataset.sig === "1";
+    el.style.display = vis ? "" : "none";
+    if(vis) shown++;
+  });
+  const note = $("sigNote");
+  if(note) note.textContent = !blocks.length ? ""
+    : on ? `Showing ${shown} significant of ${blocks.length}.`
+         : `${blocks.length} result${blocks.length===1?"":"s"}.`;
+}
+if($("sigOnly")) $("sigOnly").addEventListener("change", applyResultFilter);
+
+// After a reshape, the active frame is the tagged long frame. Source
+// step-4 pickers from it (its measures/factors) and fall back to the
+// wide upload only when no reshape was applied.
+function activeCols(){
+  return (window.RESHAPE&&window.RESHAPE.columns)
+    ? window.RESHAPE.columns : (window.ACOLS||[]);}
+function rsMeasures(){return window.RESHAPE?window.RESHAPE.measures:null;}
+function rsFactors(){return window.RESHAPE?window.RESHAPE.factors:null;}
+function rsBetween(){
+  if(!window.RESHAPE)return null;
+  const m=window.RESHAPE.measures, f=window.RESHAPE.factors;
+  return activeCols().filter(c=>!m.includes(c)&&!f.includes(c));}
+function colSelect(id,multi,cols){
+  const list=cols||activeCols();
+  return `<select id="${id}" ${multi?"multiple":""}>`+
+    (multi?"":opt("","— select —"))+
+    list.map(c=>opt(c)).join("")+`</select>`;}
+
+$("kind").addEventListener("change",()=>{
+  const k=$("kind").value, b=$("argbox"); $("runBtn").disabled=!k;
+  if(k==="between") b.innerHTML=
+    `<div class="row"><div><label>Measure (numeric)</label>${colSelect("a_value")}</div>
+     <div><label>Group</label>${colSelect("a_group")}</div></div>`;
+  else if(k==="within") b.innerHTML=
+    `<div class="row"><div><label>Measure</label>${colSelect("a_value",false,rsMeasures())}</div>
+     <div><label>Condition column</label>${colSelect("a_cond",false,rsFactors())}</div></div>
+     <div class="row"><div><label>First level</label><select id="a_la"></select></div>
+     <div><label>Second level</label><select id="a_lb"></select></div></div>
+     <div class="hint">${window.RESHAPE?"Measure = your reshaped measures; condition = the repeated factors. ":""}Levels load from the condition column you pick.</div>`;
+  else if(k==="mixed") b.innerHTML=
+    `<div class="row"><div><label>Measure</label>${colSelect("a_value",false,rsMeasures())}</div>
+     <div><label>Repeated factor (e.g. trial)</label>${colSelect("a_within",false,rsFactors())}</div>
+     <div><label>Group factor (optional)</label>${colSelect("a_between",false,rsBetween())}</div></div>`;
+  else if(k==="correlation") b.innerHTML=
+    `<div class="row"><div><label>Variable X</label>${colSelect("a_x")}</div>
+     <div><label>Variable Y</label>${colSelect("a_y")}</div></div>`;
+  else if(k==="ancova") b.innerHTML=
+    `<div class="row"><div><label>Measure</label>${colSelect("a_value")}</div>
+     <div><label>Group</label>${colSelect("a_group")}</div></div>
+     <label>Covariate(s) to adjust for</label>${colSelect("a_cov",true)}`;
+  else if(k==="regression") b.innerHTML=
+    `<label>Outcome</label>${colSelect("a_out")}
+     <label>Predictor(s)</label>${colSelect("a_pred",true)}`;
+  else b.innerHTML="";
+  if(k==="within"){
+    const load=async()=>{const c=$("a_cond").value;if(!c)return;
+      const j=await api("/levels",{column:c});
+      fill($("a_la"),j.levels);fill($("a_lb"),j.levels);};
+    $("a_cond").addEventListener("change",load);
+  }
+});
+
+$("runBtn").addEventListener("click",async()=>{
+  const k=$("kind").value; let args={};
+  const v=id=>$(id)?$(id).value:null;
+  const mv=id=>$(id)?[...$(id).selectedOptions].map(o=>o.value):[];
+  if(k==="between")args={value:v("a_value"),group:v("a_group")};
+  else if(k==="within")args={value:v("a_value"),condition:v("a_cond"),
+    level_a:v("a_la"),level_b:v("a_lb")};
+  else if(k==="mixed")args={value:v("a_value"),within:v("a_within"),
+    between:v("a_between")};
+  else if(k==="correlation")args={x:v("a_x"),y:v("a_y")};
+  else if(k==="ancova")args={value:v("a_value"),group:v("a_group"),
+    covariates:mv("a_cov")};
+  else if(k==="regression")args={outcome:v("a_out"),predictors:mv("a_pred")};
+  $("s4msg").innerHTML='<span class="spin">Running…</span>';
+  const j=await api("/analyze",{kind:k,args});
+  if(j.error){$("s4msg").innerHTML=
+    `<div class="err">${j.error}${(j.suggestions&&j.suggestions.length)?
+      "<br>Suggestions: "+j.suggestions.join(", "):""}</div>`;return;}
+  $("s4msg").innerHTML="";
+  renderResultBlock(j);
+  unlock("s5");
+});
+
+$("exportBtn").addEventListener("click",async()=>{
+  $("expmsg").innerHTML='<span class="spin">Writing…</span>';
+  const j=await api("/export",{});
+  if(j.error){$("expmsg").innerHTML=`<div class="err">${j.error}</div>`;return;}
+  $("expmsg").innerHTML=`<div class="ok">Saved to ${j.path} —
+    de-identified, with provenance and raw + corrected p-values.</div>`;
+});
+</script>
+</body>
+</html>

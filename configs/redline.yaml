@@ -1,0 +1,46 @@
+# Sample config for the Redline dataset.
+# Groups by BOTH Cohort and Gender (each its own family of comparisons),
+# includes the performance column `Score` as an outcome, excludes the
+# orphan item `guess_51`, uses normality-gated test selection, and reports
+# Hedges' g with the mean-difference CI alongside.
+#
+#   python -m engine.run --config configs/redline.yaml \
+#       --input Final_Redline_Analysis_Input.xlsx --out redline_results.xlsx
+#   python -m engine.run --config configs/redline.yaml \
+#       --input Final_Redline_Analysis_Input.xlsx --dry-run
+
+grouping_factors: [Cohort, Gender]
+interactions: [Cohort*Gender]          # cohort-within-gender / cell comparisons
+
+outcomes:
+  include: [Score]                     # arbitrary continuous performance outcome
+  exclude: [guess_51]                  # drop the unmapped orphan item
+  auto_scored_subscales: true          # SPGQ / GUESS / SUS subscales become outcomes
+  promote_unmapped_items: false        # raw guess_/spgq_/sus_ items never leak in
+
+test_selection:
+  mode: auto_normality
+  normality_alpha: 0.05
+  variance_test: levene_median
+
+effect_size: hedges_g
+ci_target: both                        # effect-size CI + mean-difference CI
+
+pairwise:
+  gate: omnibus_p_below
+  threshold: 0.10
+
+multiplicity:
+  method: fdr_bh
+  scope: per_grouping_factor
+
+output:
+  sheets: [Findings Brief, Headline Findings, Full Results, Methods, Provenance]
+  per_participant_scores: false
+  decimals: 4
+
+missing_data:
+  strategy: listwise_per_comparison
+  info_at: 0.10
+  warn_at: 0.25
+  block_at: 0.50

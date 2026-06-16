@@ -1,0 +1,67 @@
+# =====================================================================
+# Limbitless analysis engine - configuration (single source of truth)
+# =====================================================================
+# Drives WHAT gets computed and HOW the workbook is laid out. Changing
+# this file never changes the statistical math of a comparison that is
+# already correct; it only decides which comparisons run and how the
+# output is arranged. Every value here is echoed into the workbook's
+# Provenance sheet so a run is reproducible from the output alone.
+#
+#   python -m engine.run --config config.yaml --input study.xlsx --out out.xlsx
+#   python -m engine.run --config config.yaml --input study.xlsx --dry-run
+#
+# All keys are optional; omitted keys take the defaults shown, which
+# reproduce the engine's original behaviour.
+
+# Grouping factors: each runs its OWN family of between-group comparisons.
+# Default: []  (at least one is required at run time).
+grouping_factors: [Cohort]
+
+# Optional interaction / stratified comparisons, "A*B" = compare across A
+# within each level of B (and vice versa). Default: []
+interactions: []                       # e.g. [Cohort*Gender]
+
+outcomes:
+  # ANY continuous column may be listed here, not just recognized scales,
+  # so a performance column like Score is analysed as an outcome.
+  include: []                          # e.g. [Score]
+  exclude: []                          # e.g. [guess_51]
+  # Promote computed questionnaire subscales (sus_score, guess_overall,
+  # spgq_empathy, ...) to outcomes automatically. Default: true
+  auto_scored_subscales: true
+  # Raw, unmapped questionnaire ITEMS (guess_51, sus_1, spgq_e1) are never
+  # outcomes unless explicitly listed in `include`. Leave false. Default: false
+  promote_unmapped_items: false
+
+# Explicit item -> subscale maps. The engine ships validated built-in maps
+# for SUS / GUESS / SPGQ; declare here only to override or add. An
+# incomplete/mistyped map is a startup error (it would corrupt a subscale).
+scales: {}
+
+test_selection:
+  mode: auto_normality                 # auto_normality | parametric | nonparametric
+  normality_alpha: 0.05                # Shapiro-Wilk threshold
+  variance_test: levene_median         # levene_median | levene_mean | none
+
+effect_size: hedges_g                  # hedges_g | cohens_d_av | both
+ci_target: effect_size                 # effect_size | mean_difference | both
+
+pairwise:
+  gate: omnibus_p_below                # always | omnibus_p_below
+  threshold: 0.10                      # run pairwise when omnibus p < this
+
+multiplicity:
+  method: fdr_bh                       # fdr_bh | holm | bonferroni | none
+  scope: per_grouping_factor           # global | per_outcome | per_grouping_factor
+
+output:
+  # Which sheets to emit, in this order. Provenance is always written.
+  sheets: [Findings Brief, Headline Findings, Full Results, Methods, Provenance]
+  per_participant_scores: false        # add a per-participant scored sheet
+  decimals: 4                          # numeric precision in the workbook
+
+missing_data:
+  strategy: listwise_per_comparison    # drop missing per comparison
+  info_at: 0.10                        # >= this fraction missing -> INFO
+  warn_at: 0.25                        # >= this -> WARNING
+  block_at: 0.50                       # >= this -> BLOCKING (comparison skipped)

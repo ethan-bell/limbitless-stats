@@ -1,0 +1,8 @@
+# Pinned for reproducibility. Re-run tests after any change here.
+pandas==3.0.2
+numpy==2.4.4
+scipy==1.17.1
+statsmodels==0.14.6
+openpyxl==3.1.5
+pyyaml==6.0.3
+pytest==9.0.3

@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Bundled / local virtual environments (large; recreate via requirements.txt)
+.venv/
+.venv-1/
+
+# Tool / session directories
+.claude/
+
+# Generated run outputs (recreated by the app/CLI)
+results/
+templates/
+
+# OS cruft
+.DS_Store
+
+# Distributable bundles
+*.zip
